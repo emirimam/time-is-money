@@ -45,6 +45,26 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+@keyframes blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.15;
+  }
+}
+
+.blink {
+  animation: blink 1s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .blink {
+    animation: none;
+  }
+}
+
 .tabular {
   font-variant-numeric: tabular-nums;
 }

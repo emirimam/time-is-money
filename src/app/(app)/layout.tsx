@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { AppProvider } from "@/components/AppProvider";
 import { Nav } from "@/components/Nav";
+import { RunningTimerProvider } from "@/components/RunningTimer";
 import type { Lookup, Profile, Settings } from "@/lib/types";
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
@@ -52,8 +53,10 @@ async function AuthedApp({ children }: { children: React.ReactNode }) {
       buildings={(buildingsRes.data ?? []) as Lookup[]}
       scopes={(scopesRes.data ?? []) as Lookup[]}
     >
-      <Nav />
-      <main className="mx-auto w-full max-w-3xl px-4 pb-28 pt-4 sm:pb-12 sm:pt-6">{children}</main>
+      <RunningTimerProvider>
+        <Nav />
+        <main className="mx-auto w-full max-w-3xl px-4 pb-28 pt-4 sm:pb-12 sm:pt-6">{children}</main>
+      </RunningTimerProvider>
     </AppProvider>
   );
 }

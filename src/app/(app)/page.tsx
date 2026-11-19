@@ -5,6 +5,7 @@ import { useApp } from "@/components/AppProvider";
 import { LookupSelect } from "@/components/LookupSelect";
 import { EntryEditor } from "@/components/EntryEditor";
 import { useEntriesRealtime } from "@/components/useEntriesRealtime";
+import { TIMER_CHANGED_EVENT, useRunningTimer } from "@/components/RunningTimer";
 import { dayRange, entryMinutes, formatElapsed, formatMinutes, hhmm } from "@/lib/time";
 import type { TimeEntry } from "@/lib/types";
 
@@ -19,6 +20,7 @@ export default function TimerPage() {
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => new Date());
   const [editing, setEditing] = useState<TimeEntry | null>(null);
+  const { reminderMinutes, setReminderMinutes } = useRunningTimer();
 
   // Selection for the next start (remembered on this device).
   const [buildingId, setBuildingId] = useState<string | null>(null);
@@ -94,6 +96,7 @@ export default function TimerPage() {
     if (error) return setError(error.message);
     setRunning(data as TimeEntry);
     setNow(new Date());
+    window.dispatchEvent(new Event(TIMER_CHANGED_EVENT));
     load();
   }
 
@@ -105,6 +108,7 @@ export default function TimerPage() {
     if (error) return setError(error.message);
     setRunning(null);
     setWork("");
+    window.dispatchEvent(new Event(TIMER_CHANGED_EVENT));
     load();
   }
 
@@ -122,12 +126,17 @@ export default function TimerPage() {
 
   return (
     <div className="space-y-6">
-      <section className="card p-5 sm:p-6">
+      <section className={`card p-5 sm:p-6 ${running ? "border-danger/60 ring-2 ring-danger/25" : ""}`}>
         <div className="text-center">
-          <p className="text-xs font-medium uppercase tracking-wider text-muted">
+          <p className={`text-xs font-medium uppercase tracking-wider ${running ? "text-danger" : "text-muted"}`}>
+            {running && <span className="blink mr-2 inline-block h-2 w-2 rounded-full bg-danger align-middle" />}
             {running ? `Running since ${hhmm(new Date(running.started_at), tz)}` : "Not running"}
           </p>
-          <p className={`tabular mt-2 font-mono text-6xl font-semibold tracking-tight sm:text-7xl ${running ? "" : "text-muted/60"}`}>
+          <p
+            className={`tabular mt-2 font-mono text-6xl font-semibold tracking-tight sm:text-7xl ${
+              running ? "blink text-danger" : "text-muted/60"
+            }`}
+          >
             {formatElapsed(elapsedSec)}
           </p>
         </div>
@@ -192,6 +201,22 @@ export default function TimerPage() {
         >
           {!loaded ? "Loading…" : running ? "Stop" : "Start"}
         </button>
+        <div className="mt-3 flex items-center justify-between text-sm text-muted">
+          <label htmlFor="t-reminder">🔔 Sound reminder while running</label>
+          <select
+            id="t-reminder"
+            className="rounded-md border border-border bg-surface px-2 py-1"
+            value={reminderMinutes}
+            onChange={(e) => setReminderMinutes(Number(e.target.value))}
+          >
+            <option value={0}>Off</option>
+            {[5, 10, 15, 30, 60].map((m) => (
+              <option key={m} value={m}>
+                Every {m} min
+              </option>
+            ))}
+          </select>
+        </div>
         {error && <p className="mt-3 text-sm text-danger">{error}</p>}
       </section>
 

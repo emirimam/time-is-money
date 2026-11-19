@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useApp } from "./AppProvider";
+import { useRunningTimer } from "./RunningTimer";
 
 const icons = {
   timer: (
@@ -32,9 +33,21 @@ function Icon({ name }: { name: keyof typeof icons }) {
   );
 }
 
+function RunningDot({ className = "" }: { className?: string }) {
+  return (
+    <span
+      className={`blink inline-block h-2.5 w-2.5 rounded-full bg-danger ${className}`}
+      role="img"
+      aria-label="Timer is running"
+    />
+  );
+}
+
 export function Nav() {
   const pathname = usePathname();
   const { isAdmin, profile } = useApp();
+  const { startedAt } = useRunningTimer();
+  const running = !!startedAt;
 
   const items = [
     { href: "/", label: "Timer", icon: "timer" as const },
@@ -51,7 +64,11 @@ export function Nav() {
       <header className="sticky top-0 z-20 hidden border-b border-border bg-background/85 backdrop-blur sm:block">
         <div className="mx-auto flex max-w-3xl items-center gap-6 px-4 py-3">
           <Link href="/" className="flex items-center gap-2 font-semibold">
-            <span className="grid h-7 w-7 place-items-center rounded-md bg-accent text-sm text-white dark:text-black">
+            <span
+              className={`grid h-7 w-7 place-items-center rounded-md text-sm text-white dark:text-black ${
+                running ? "blink bg-danger" : "bg-accent"
+              }`}
+            >
               $
             </span>
             Time is Money
@@ -66,6 +83,7 @@ export function Nav() {
                 }`}
               >
                 {i.label}
+                {running && i.href === "/" && <RunningDot className="ml-2" />}
               </Link>
             ))}
           </nav>
@@ -87,7 +105,10 @@ export function Nav() {
                 isActive(i.href) ? "font-medium text-accent" : "text-muted"
               }`}
             >
-              <Icon name={i.icon} />
+              <span className="relative">
+                <Icon name={i.icon} />
+                {running && i.href === "/" && <RunningDot className="absolute -right-1 -top-0.5" />}
+              </span>
               {i.label}
             </Link>
           ))}
