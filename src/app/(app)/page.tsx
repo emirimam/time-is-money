@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useApp } from "@/components/AppProvider";
 import { LookupSelect } from "@/components/LookupSelect";
 import { EntryEditor } from "@/components/EntryEditor";
 import { useEntriesRealtime } from "@/components/useEntriesRealtime";
 import { TIMER_CHANGED_EVENT, useRunningTimer } from "@/components/RunningTimer";
+import { WorkInput, useRecentWorks } from "@/components/WorkInput";
 import { dayRange, entryMinutes, formatElapsed, formatMinutes, hhmm } from "@/lib/time";
 import type { TimeEntry } from "@/lib/types";
 
@@ -26,6 +27,14 @@ export default function TimerPage() {
   const [buildingId, setBuildingId] = useState<string | null>(null);
   const [scopeId, setScopeId] = useState<string | null>(null);
   const [work, setWork] = useState("");
+  const workTouched = useRef(false); // user typed/picked something since the last start/stop
+  const { works, latest: latestWork, reload: reloadWorks } = useRecentWorks();
+
+  // Default the Work field to the most recently used description.
+  useEffect(() => {
+    if (running || workTouched.current || latestWork === null) return;
+    setWork(latestWork);
+  }, [latestWork, running]);
 
   useEffect(() => {
     try {
@@ -96,6 +105,8 @@ export default function TimerPage() {
     if (error) return setError(error.message);
     setRunning(data as TimeEntry);
     setNow(new Date());
+    workTouched.current = false;
+    reloadWorks();
     window.dispatchEvent(new Event(TIMER_CHANGED_EVENT));
     load();
   }
@@ -107,7 +118,8 @@ export default function TimerPage() {
     setBusy(false);
     if (error) return setError(error.message);
     setRunning(null);
-    setWork("");
+    workTouched.current = false; // keep the last description as the default for the next start
+    reloadWorks();
     window.dispatchEvent(new Event(TIMER_CHANGED_EVENT));
     load();
   }
@@ -117,6 +129,7 @@ export default function TimerPage() {
     if (!running) return;
     const { error } = await supabase.from("time_entries").update(patch).eq("id", running.id);
     if (error) setError(error.message);
+    else if (patch.work !== undefined) reloadWorks();
   }
 
   const elapsedSec = running ? (now.getTime() - new Date(running.started_at).getTime()) / 1000 : 0;
@@ -182,13 +195,21 @@ export default function TimerPage() {
         </div>
         <div className="mt-3">
           <label className="label" htmlFor="t-work">Work</label>
-          <input
+          <WorkInput
             id="t-work"
-            className="input"
             placeholder="Going thru emails…"
             value={work}
-            onChange={(e) => setWork(e.target.value)}
-            onBlur={() => running && work.trim() !== running.work && updateRunning({ work: work.trim() })}
+            suggestions={works}
+            onChange={(v) => {
+              workTouched.current = true;
+              setWork(v);
+            }}
+            onCommit={(v) => {
+              if (running && v.trim() !== running.work) {
+                setRunning({ ...running, work: v.trim() });
+                updateRunning({ work: v.trim() });
+              }
+            }}
           />
         </div>
 

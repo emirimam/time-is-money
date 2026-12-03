@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useApp } from "./AppProvider";
 import { Modal } from "./Modal";
 import { LookupSelect } from "./LookupSelect";
+import { WorkInput, useRecentWorks } from "./WorkInput";
 import { formatMinutes, hhmm, isoDate, parseLocal } from "@/lib/time";
 import type { Profile, TimeEntry } from "@/lib/types";
 
@@ -36,7 +37,11 @@ export function EntryEditor({
   const [end, setEnd] = useState(initialEnd ? hhmm(initialEnd, tz) : running ? "" : "10:00");
   const [buildingId, setBuildingId] = useState<string | null>(entry?.building_id ?? null);
   const [scopeId, setScopeId] = useState<string | null>(entry?.scope_id ?? null);
+  const { works, latest } = useRecentWorks(entry?.user_id ?? defaultUserId);
   const [work, setWork] = useState(entry?.work ?? "");
+  const [workTouched, setWorkTouched] = useState(!!entry);
+  // New entries default to the most recently used description.
+  const workValue = !workTouched && !work && latest ? latest : work;
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -81,7 +86,7 @@ export function EntryEditor({
       ended_at: computed.e ? computed.e.toISOString() : null,
       building_id: buildingId,
       scope_id: scopeId,
-      work: work.trim(),
+      work: workValue.trim(),
     };
     const { error } = entry
       ? await supabase.from("time_entries").update(payload).eq("id", entry.id)
@@ -160,8 +165,15 @@ export function EntryEditor({
 
         <div>
           <label className="label" htmlFor="ee-work">Work</label>
-          <input id="ee-work" className="input" value={work} placeholder="What did you do?"
-            onChange={(e) => setWork(e.target.value)} />
+          <WorkInput
+            id="ee-work"
+            value={workValue}
+            suggestions={works}
+            onChange={(v) => {
+              setWorkTouched(true);
+              setWork(v);
+            }}
+          />
         </div>
 
         {error && <p className="text-sm text-danger">{error}</p>}

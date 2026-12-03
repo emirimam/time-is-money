@@ -31,6 +31,26 @@ export function useRunningTimer() {
   return useContext(RunningContext);
 }
 
+type BadgeNavigator = Navigator & {
+  setAppBadge?: (n?: number) => Promise<void>;
+  clearAppBadge?: () => Promise<void>;
+};
+
+/**
+ * Installed app (Windows/macOS/Android): blink a badge on the taskbar/dock icon.
+ * Browsers expose no "flash taskbar button" API to web pages; the Badging API is the
+ * closest thing and works for installed PWAs in Chrome and Edge.
+ */
+function setTaskbarBadge(on: boolean) {
+  const nav = navigator as BadgeNavigator;
+  try {
+    if (on) nav.setAppBadge?.()?.catch(() => {});
+    else nav.clearAppBadge?.()?.catch(() => {});
+  } catch {
+    // not supported
+  }
+}
+
 /** Red dot favicon, drawn once on a canvas. */
 function makeAlertFavicon(): string | null {
   try {
@@ -157,6 +177,9 @@ export function RunningTimerProvider({ children }: { children: React.ReactNode }
       document.title = `${on ? "🔴" : "⚪"} ${elapsed} · ${APP_TITLE}`;
       if (alertIcon) icons.forEach((l, i) => (l.href = on ? alertIcon : originalIcons[i]));
       themeMetas.forEach((m, i) => (m.content = on ? ALERT_COLOR : originalThemes[i]));
+      // Hidden windows get throttled timers (as rarely as once a minute), so keep the badge
+      // steadily on there instead of leaving it stuck "off" between ticks.
+      setTaskbarBadge(document.hidden ? true : on);
       on = !on;
     };
     tick();
@@ -167,6 +190,7 @@ export function RunningTimerProvider({ children }: { children: React.ReactNode }
       document.title = APP_TITLE;
       icons.forEach((l, i) => (l.href = originalIcons[i]));
       themeMetas.forEach((m, i) => (m.content = originalThemes[i]));
+      setTaskbarBadge(false);
     };
   }, [startedAt]);
 
