@@ -51,6 +51,27 @@ function setTaskbarBadge(on: boolean) {
   }
 }
 
+/**
+ * Calls `fn` every `ms`, driven by a Web Worker. Chrome/Edge throttle timers in minimized
+ * or hidden windows (down to once a minute), but not timers inside workers, so this keeps
+ * the taskbar badge blinking while the app is minimized. Falls back to setInterval.
+ */
+function everySecond(fn: () => void, ms = 1000): () => void {
+  try {
+    const src = `setInterval(() => postMessage(0), ${ms});`;
+    const url = URL.createObjectURL(new Blob([src], { type: "text/javascript" }));
+    const worker = new Worker(url);
+    worker.onmessage = () => fn();
+    return () => {
+      worker.terminate();
+      URL.revokeObjectURL(url);
+    };
+  } catch {
+    const t = setInterval(fn, ms);
+    return () => clearInterval(t);
+  }
+}
+
 /** Red dot favicon, drawn once on a canvas. */
 function makeAlertFavicon(): string | null {
   try {
@@ -177,16 +198,14 @@ export function RunningTimerProvider({ children }: { children: React.ReactNode }
       document.title = `${on ? "🔴" : "⚪"} ${elapsed} · ${APP_TITLE}`;
       if (alertIcon) icons.forEach((l, i) => (l.href = on ? alertIcon : originalIcons[i]));
       themeMetas.forEach((m, i) => (m.content = on ? ALERT_COLOR : originalThemes[i]));
-      // Hidden windows get throttled timers (as rarely as once a minute), so keep the badge
-      // steadily on there instead of leaving it stuck "off" between ticks.
-      setTaskbarBadge(document.hidden ? true : on);
+      setTaskbarBadge(on);
       on = !on;
     };
     tick();
-    const t = setInterval(tick, 1000);
+    const stopTicking = everySecond(tick);
 
     return () => {
-      clearInterval(t);
+      stopTicking();
       document.title = APP_TITLE;
       icons.forEach((l, i) => (l.href = originalIcons[i]));
       themeMetas.forEach((m, i) => (m.content = originalThemes[i]));
@@ -200,12 +219,11 @@ export function RunningTimerProvider({ children }: { children: React.ReactNode }
     const start = new Date(startedAt).getTime();
     const bucket = () => Math.floor((Date.now() - start) / (reminderMinutes * 60_000));
     let last = bucket();
-    const t = setInterval(() => {
+    return everySecond(() => {
       const b = bucket();
       if (b > last) beep();
       last = b;
-    }, 1000);
-    return () => clearInterval(t);
+    });
   }, [startedAt, reminderMinutes, beep]);
 
   const value = useMemo(
